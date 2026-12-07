@@ -14,11 +14,9 @@ if /i "%~1"=="x86" set "ARCH=32"
 
 rem ---- locate the bundled tcc; TCC env var and PATH still work as fallbacks ----
 if not "%TCC%"=="" goto have_tcc
-if "%ARCH%"=="32" (
-  if exist "tools\tcc\tcc32.exe" set "TCC=tools\tcc\tcc32.exe" & goto have_tcc
-) else (
-  if exist "tools\tcc\tcc64.exe" set "TCC=tools\tcc\tcc64.exe" & goto have_tcc
-)
+if "%ARCH%"=="32" if exist "tools\tcc\tcc32.exe" set "TCC=tools\tcc\tcc32.exe"
+if "%ARCH%"=="64" if exist "tools\tcc\tcc64.exe" set "TCC=tools\tcc\tcc64.exe"
+if not "%TCC%"=="" goto have_tcc
 for %%i in (tcc.exe) do if not "%%~$PATH:i"=="" set "TCC=%%~$PATH:i"
 :have_tcc
 if "%TCC%"=="" (
@@ -27,7 +25,7 @@ if "%TCC%"=="" (
   exit /b 1
 )
 echo [arch] %ARCH%
-echo [tcc ] "%TCC%"
+echo [tcc ] %TCC%
 
 rem ---- 1. build the resource injector (also pure C, built by the same tcc) ----
 "%TCC%" -o tools\mkres.exe tools\mkres.c
