@@ -1,0 +1,10 @@
+# 统一换行：源码 LF，批处理 CRLF（cmd 对纯 LF 的 .bat 偶发解析问题）
+* text=auto eol=lf
+*.bat text eol=crlf
+
+# 二进制，禁止任何转换
+*.ico binary
+*.png binary
+*.gif binary
+*.exe binary
+*.bmp binary

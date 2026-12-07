@@ -1,0 +1,29 @@
+# 运行期数据 —— 配置就落在 exe 同目录，绝不能进仓库
+deskpet.ini
+apps.ini
+note.txt
+diag*.ini
+diag-note.txt
+
+# 构建产物
+deskpet.exe
+deskpet.exe.bak
+src/version.res
+dist/
+
+# 取证中间产物（--frameshot / --menushot / --remshot / --qpshot / --gameshot 都会往根目录写）
+*.bmp
+present.log
+*shot.txt
+quicktest.txt
+gperf.txt
+
+# Python
+__pycache__/
+*.pyc
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
