@@ -74,10 +74,13 @@ deskpet-c/                    （只留源码 + 运行/构建必需）
 │  ├─ strings.h           中文文案的 ASCII 安全转义（直接改这里）
 │  ├─ gp_flat.h           手写的 GDI+ flat API 声明（tcc 没有 gdiplus.h）
 │  └─ deskpet.ico         应用图标（4 尺寸，换图标时覆盖它即可）
-└─ tools/                 构建链只有一个 C 程序 + 一个出图脚本
+└─ tools/                 构建链只有一个 C 程序 + 一个出图脚本 + 随仓库带的编译器
    ├─ mkres.c             PE 资源注入器：VERSIONINFO + 图标 → .rsrc 节
-   └─ make_demo_gif.py    把取证 BMP 拼成 README 配图（仅出图用，构建不需要）
+   ├─ make_demo_gif.py    把取证 BMP 拼成 README 配图（仅出图用，构建不需要）
+   └─ tcc/                tcc 0.9.27 原样附带：tcc64.exe / tcc32.exe / libtcc.dll + include + lib（LGPL 2.1）
 ```
+
+`tools/tcc/` 是刻意进仓库的：目标就是「clone 下来一行 `build.bat` 就能出 exe」，让使用者不必为了编译一个 400 KB 的桌宠去装 Visual Studio 或者满世界找 tcc。两个编译器版本（i386 / x86_64）各 20 KB 和 156 KB，大头是 tcc 自带的 include（1.1 MB，tcc 不吃系统头文件）。`tcc32.exe` 运行时依赖同目录的 `libtcc.dll`，所以这三个文件要放一起、不要单独搬走。
 
 工程目录**不保留**预览图、历史备份、审计文档和取证脚本（都在本地归档里，不进仓库）。要重新出图时跑一次诊断模式即可。
 
