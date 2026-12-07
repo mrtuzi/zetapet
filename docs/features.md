@@ -55,7 +55,7 @@
 | 同上 | `menu-right.bmp` | 子列向右展开（322 宽）|
 | 同上 | `menu-look.bmp` | 子列**向左翻**（贴边时）|
 | 同上 | `menu-quick.bmp` | 快捷页 |
-然后 `python tools\bmp2png.py --all` 转成 `preview\menu-*.png`（含反预乘 alpha，2× 放大）。
+这些 `.bmp` 是 32bpp 预乘 alpha，直接看会发暗；转 png 时要按 `bfOffBits + 行跨距` 手工反预乘（`tools\make_demo_gif.py` 里的 `read_bmp32` 就是干这个的，README 的配图都走它）。
 
 
 ### 快捷页：启动常用软件（新建文件能力保留但不再列入口）
@@ -76,7 +76,7 @@
 - 文件名是 UTF-8，落到磁盘走 `CreateFileW/CopyFileW`：只用 `A` 版 API 会把「新建Word文档」写成 GBK 乱码。
 - 记事本永远兜底（任何 Windows 都有），所以快捷页不会空。
 - 验证：`deskpet.exe --quicktest` 会真的建一遍 docx/xlsx/txt/md 并把路径写进 `quicktest.txt`，
-  再用 `python tools\_p30_verify_new.py` 之类脚本校验包结构——本机实测 `.docx` 1369 字节、
+  再用任意解压工具查一眼包结构——本机实测 `.docx` 1369 字节、
   `.xlsx` 2184 字节，都是合法 zip 且 `[Content_Types].xml / _rels/.rels / word|xl` 部件齐全、XML 可解析。
 
 
@@ -186,8 +186,7 @@ GdipCreateBitmapFromScan0(w,h,w*4,32BPP_ARGB,...)
 - **高度随正文自适应**：先 `toast_body_h()` 量出折行后的真实文字高度，再算卡片高（`bodyH + 90`，下限 112 逻辑像素），短文案不会留空肚子
 - 同时来两条提醒时，后来的覆盖前一条（只维护一张卡片，不叠一串窗口）
 
-看一眼效果：`deskpet.exe --toastshot` 生成 `toast.bmp`（短文案）和 `toast2.bmp`（长文案，验证折行与撑高），
-再 `python tools\_toast_png.py` 转成 `preview\toast.png` / `preview\toast2.png`。
+看一眼效果：`deskpet.exe --toastshot` 生成 `toast.bmp`（短文案）和 `toast2.bmp`（长文案，验证折行与撑高），转 png 同样用 `tools\make_demo_gif.py` 里的反预乘读法。
 
 
 ## 便笺

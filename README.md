@@ -42,7 +42,13 @@
 build.bat
 ```
 
-两步：tcc 编译 `src\main.c`，再用 `tools\make_version.py` + `tools\add_version_res.py` 把 VERSIONINFO 与图标作为 `.rsrc` 节注入 PE（tcc 没有资源编译器，也链接不了 `.res`）。没有 Python 时自动跳过第二步，只少了版本块和图标。
+三步，全靠 tcc，不需要 Python、不需要 Windows SDK、不需要资源编译器：
+
+1. `tcc -o tools\mkres.exe tools\mkres.c` 编出资源注入器（它自己也是纯 C）
+2. `tcc -mwindows src\main.c ...` 编出 `deskpet.exe`
+3. `tools\mkres.exe deskpet.exe src\deskpet.ico` 把 VERSIONINFO 与图标作为 `.rsrc` 节追加进 PE
+
+第 3 步之所以存在：tcc 既没有 `rc.exe` 也不认 `.res`，所以资源只能在链接后补进去——`mkres.c` 现场拼 VS_VERSIONINFO、把 ico 拆成 RT_ICON、组资源目录树、追加一节并回填 `NumberOfSections` / `SizeOfImage` / `DataDirectory[2]`。
 
 手动编译（不含版本块与图标）：
 
@@ -87,12 +93,10 @@ deskpet/
 │  ├─ main.c              全部逻辑：绘制、皮肤、动画、交互、菜单、气泡、托盘、提醒、快捷、配置、诊断
 │  ├─ strings.h           中文文案的 ASCII 安全转义（直接改这里）
 │  ├─ gp_flat.h           手写的 GDI+ flat API 声明（tcc 没有 gdiplus.h）
-│  └─ deskpet.ico         应用图标（make_icon.py 生成物）
+│  └─ deskpet.ico         应用图标（4 尺寸，换图标时用任意工具导出同名 ico 即可）
 ├─ tools/
-│  ├─ make_version.py     VS_VERSIONINFO 二进制
-│  ├─ make_icon.py        Pillow 绘制机器人头 → src/deskpet.ico
-│  ├─ add_version_res.py  把 .rsrc 节注入 PE
-│  └─ make_demo_gif.py    README 配图：把取证 BMP 拼成 gif / png
+│  ├─ mkres.c             C 源码的 PE 资源注入器（build.bat 第一步编它）
+│  └─ make_demo_gif.py    README 配图：把取证 BMP 拼成 gif / png（只有出图才用 Python）
 └─ docs/                  文档与配图（images/ 下是 README 用的图）
 ```
 

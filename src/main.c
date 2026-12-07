@@ -12503,7 +12503,7 @@ static void reminder_panel_open(void)
     dbg_log("reminder panel opened");
 }
 
-/* 资源里注入的图标 (add_version_res.py 注入, RT_GROUP_ICON id 101) */
+/* 资源里注入的图标 (tools/mkres.c 注入, RT_GROUP_ICON id 101) */
 static HICON load_app_icon(int size)
 {
     return (HICON)LoadImageA(g_inst, (LPCSTR)(INT_PTR)101, IMAGE_ICON,

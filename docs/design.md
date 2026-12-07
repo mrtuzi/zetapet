@@ -12,7 +12,7 @@
 - **菜单错位修复（本轮）**：`text_wide_scaled` 原先内部用角色缩放 `g_scale` 定位文字、并在画完后把调用方的 world transform 改成了 `g_scale`。菜单自己用的是 `g_menuScale`，两者不等时整块菜单内容就缩到左上角。现在文字函数显式接收缩放参数，不再偷改调用方的变换。
 - **中文**：源文件保持纯 ASCII。所有文案都写在 `src/strings.h` 里，形式是 UTF-8 字节转义，运行时 `MultiByteToWideChar(CP_UTF8)` 转 UTF-16。
 - **tcc 的几个坑**：`windows.h` 不含 `MultiByteToWideChar` / `MONITORINFO` / `shellapi.h` / `gdiplus.h`；`user32.def` 是旧版，缺 `UpdateLayeredWindow` 和 `GetLastInputInfo`（都用 `GetProcAddress` 取）；`GdipSetSolidPenColor` 不存在（是 `GdipSetPenColor`）；`GdipLoadImageFromFile` 不存在（是 `GdipCreateBitmapFromFile`）；`#pragma comment(lib)` 是空操作。
-- **版本信息**：没有 `rc.exe` / `windres`，`tcc file.res` 直接报 `unrecognized file type`。改成 python 生成 VS_VERSIONINFO 二进制（`tools/make_version.py`），再把资源和目录树作为新 `.rsrc` 节追加进 PE、patch `NumberOfSections` / `SizeOfImage` / `DataDirectory[2]`（`tools/add_version_res.py`，头部空间不足时拒绝执行、不动文件）。
+- **版本信息**：没有 `rc.exe` / `windres`，`tcc file.res` 直接报 `unrecognized file type`。最终方案是同一个人用 tcc 编出来的 C 程序 `tools/mkres.c`：现场拼 VS_VERSIONINFO、把 ico 拆成 RT_ICON + RT_GROUP_ICON、组资源目录树、作为新 `.rsrc` 节追加进 PE，再回填 `NumberOfSections` / `SizeOfImage` / `DataDirectory[2]` / `CheckSum`。早期版本这一步用 Python 脚本做，但构建链多一个 Python 依赖对使用者不友好，已整体移植成 C（顺带修掉了两个真 bug：字符串值 `wValueLength` 少算了结尾 0，导致 Windows 读出来每个字符串短一个字符；以及 `VarFileInfo\Translation` 的 DWORD 高低字写反，导致 `.NET` 的 `FileVersionInfo` 整块读不出来）。头部空间不足时整体后移一个文件对齐，遇到证书表则拒绝执行、不动文件。
 - **DPI**：进程内调 `SetProcessDPIAware()`，所有坐标统一按物理像素。
 
 
@@ -59,7 +59,7 @@ HWND w = pet_panel_create("ZetaNotesWindow", 320, 240, notes_proc);
 
 ## 应用图标
 
-`tools/make_icon.py` 用 Pillow 画一个与皮肤 1 同款的机器人头（白圆头 + 深蓝面罩 + 青色眼 + 橙色天线球），生成多尺寸 `src/deskpet.ico`（256/48/32/16）。`tools/add_version_res.py` 把图标连同 VERSIONINFO 一起注入 `.rsrc` 节（RT_ICON × 4 + RT_GROUP_ICON id 101），窗口类与托盘优先 `LoadImage` 资源图标，注入失败回退到程序自绘的 32px 托盘图标。
+`src/deskpet.ico` 里是同一个机器人头（白圆头 + 深蓝面罩 + 青色眼 + 橙色天线球）的四个尺寸 256/48/32/16，仓库里直接带着成品；要换图标用任意工具导出同名多尺寸 ico 覆盖即可，构建时会自动读它。`tools/mkres.c` 把图标连同 VERSIONINFO 一起注入 `.rsrc` 节（RT_ICON × 4 + RT_GROUP_ICON id 101），窗口类与托盘优先 `LoadImage` 资源图标，注入失败回退到程序自绘的 32px 托盘图标。
 
 
 ## 文件
@@ -73,16 +73,13 @@ deskpet-c/                    （只留源码 + 运行/构建必需）
 │  ├─ main.c              全部逻辑：绘制、皮肤、动画、交互、菜单、气泡、托盘、提醒、快捷、配置、诊断
 │  ├─ strings.h           中文文案的 ASCII 安全转义（直接改这里）
 │  ├─ gp_flat.h           手写的 GDI+ flat API 声明（tcc 没有 gdiplus.h）
-│  └─ deskpet.ico         应用图标（make_icon.py 生成物，build 时会重生成）
-└─ tools/                 只有 build.bat 真正调用的三个
-   ├─ make_version.py     VS_VERSIONINFO + .res（tcc 链接不了，仅作中间产物）
-   ├─ make_icon.py        Pillow 绘制机器人头 -> src/deskpet.ico
-   └─ add_version_res.py  把 .rsrc 节注入 PE
+│  └─ deskpet.ico         应用图标（4 尺寸，换图标时覆盖它即可）
+└─ tools/                 构建链只有一个 C 程序 + 一个出图脚本
+   ├─ mkres.c             PE 资源注入器：VERSIONINFO + 图标 → .rsrc 节
+   └─ make_demo_gif.py    把取证 BMP 拼成 README 配图（仅出图用，构建不需要）
 ```
 
-工程目录**不保留**预览图、历史备份、审计文档和取证脚本——那些都打包在
-`D:\html5\deskpet-c-preview-20261116.zip`（1.5 MB，含 preview/ 全部 png、旧版 main.c/字符串快照、
-audit-report.md、bmp2png/bmp_to_png 两个转换脚本，`preview/` 里是各时期的皮肤渲染图）。要重新出图时解出来即可。
+工程目录**不保留**预览图、历史备份、审计文档和取证脚本（都在本地归档里，不进仓库）。要重新出图时跑一次诊断模式即可。
 
 加一组配色：在 `src/main.c` 的 `SKINS[]` 里加一行八个颜色，把 `SKIN_COUNT` 改成新数量，再在 `M_LOOK` / `SKIN_NAMES` 各加一项。绘制代码不用改。
 

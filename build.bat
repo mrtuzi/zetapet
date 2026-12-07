@@ -1,6 +1,6 @@
 @echo off
-rem Build ZetaPet: pure C + tcc (x86_64). Output: deskpet.exe (+ VERSIONINFO + icon)
-rem Requires: tcc.exe. Optional: python + Pillow (only for version block / icon).
+rem Build ZetaPet: pure C + tcc (x86_64). Output: deskpet.exe
+rem Requires: tcc.exe only. No Python, no .res compiler, no SDK.
 rem NOTE: this file is intentionally ASCII-only -- cmd.exe reads batch files in the
 rem       OEM codepage, so non-ASCII comments break line parsing on some systems.
 cd /d "%~dp0"
@@ -17,26 +17,23 @@ if "%TCC%"=="" (
   exit /b 1
 )
 echo [tcc] "%TCC%"
+
+rem ---- 1. build the resource injector (also pure C, built by the same tcc) ----
+if not exist tools mkdir tools
+"%TCC%" -o tools\mkres.exe tools\mkres.c
+if errorlevel 1 goto fail
+
+rem ---- 2. build the pet ----
 "%TCC%" -mwindows src\main.c -Isrc -lgdi32 -luser32 -lgdiplus -lshell32 -ladvapi32 -lwinmm -o deskpet.exe
 if errorlevel 1 goto fail
-echo [OK] deskpet.exe built
+echo [OK] deskpet.exe compiled
 
-rem tcc cannot link .res, so the VERSIONINFO block is appended as a .rsrc
-rem section by python. Skip this step when python is unavailable.
-where python >nul 2>nul
-if errorlevel 1 goto done
-python tools\make_version.py >nul
-if errorlevel 1 goto done
-python tools\make_icon.py >nul 2>nul
-python tools\add_version_res.py deskpet.exe
-if errorlevel 1 echo [WARN] version resource not added
-:done
-rem keep build intermediates out of the source tree; src\version.res is regenerated
-rem python may still hold the handle for a moment -- wait 1s before deleting
-ping -n 2 127.0.0.1 >nul 2>nul
-del /q "src\version.res" >nul 2>nul
-del /q "deskpet.exe.bak" >nul 2>nul
-if exist "src\version.res" echo [WARN] src\version.res left behind, delete it manually
+rem ---- 3. tcc cannot link .res, so append VERSIONINFO + icon as a .rsrc section ----
+tools\mkres.exe deskpet.exe src\deskpet.ico
+if errorlevel 1 goto fail
+echo [OK] deskpet.exe done
+
+del /q "deskpet.exe.tmp" >nul 2>nul
 exit /b 0
 :fail
 echo [FAIL] see messages above
